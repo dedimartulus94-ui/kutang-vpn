@@ -1,0 +1,14 @@
+// Panggil saat tombol petir ingin CONNECT
+if (window.AndroidVPN) {
+    window.AndroidVPN.connect();
+}
+
+// Panggil saat tombol petir ingin DISCONNECT
+if (window.AndroidVPN) {
+    window.AndroidVPN.disconnect();
+}
+
+// Terima status balik dari Kotlin
+window.onVpnStatus = function(state, message) {
+    console.log("VPN Status:", state, message);
+};
