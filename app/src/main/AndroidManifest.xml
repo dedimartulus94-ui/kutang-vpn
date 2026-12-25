@@ -4,6 +4,7 @@
 
     <application
         android:label="KUTANG VPN"
+        android:theme="@style/Theme.AppCompat.NoActionBar"
         android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
