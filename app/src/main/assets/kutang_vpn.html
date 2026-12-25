@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KUTANG VPN</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; background: #070b14; color: #e6f1ff;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 20px;
+    }
+    .top { width: 100%; max-width: 420px; display: flex; justify-content: space-between; align-items: center; }
+    .brand { font-weight: 800; letter-spacing: 2px; color: #38bdf8; }
+    .mode-btn {
+      background: #111827; color: #e6f1ff; border: 1px solid #334155;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px;
+    }
+    .center { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    .bolt-wrap {
+      width: 170px; height: 170px; border-radius: 50%;
+      border: 2px solid rgba(56, 189, 248, 0.45);
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle, rgba(56,189,248,0.18), rgba(7,11,20,0.95));
+      cursor: pointer; transition: transform 0.2s, box-shadow 0.25s;
+    }
+    .bolt-wrap.scanning { box-shadow: 0 0 36px #f59e0b; border-color: #f59e0b; animation: pulse 0.9s infinite; }
+    .bolt-wrap.connected { box-shadow: 0 0 36px #22c55e; border-color: #22c55e; }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+    .bolt { font-size: 72px; line-height: 1; }
+    .status { font-size: 14px; color: #94a3b8; text-align: center; }
+    .panel {
+      width: 100%; max-width: 420px; background: #0f172a; border: 1px solid #1e293b;
+      border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .row { display: flex; gap: 8px; }
+    .row input, .row button {
+      border-radius: 10px; border: 1px solid #334155; padding: 8px 10px; font-size: 12px;
+    }
+    .row input { flex: 1; background: #070b14; color: #e6f1ff; }
+    .row button { background: #1e293b; color: #e6f1ff; cursor: pointer; }
+    .log {
+      background: #050811; border-radius: 10px; padding: 10px; font-size: 11px;
+      color: #7dd3fc; max-height: 110px; overflow-y: auto; white-space: pre-line;
+    }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand">KUTANG VPN</div>
+    <button class="mode-btn" id="modeBtn" onclick="toggleMode()">SSH Tunnel</button>
+  </div>
+
+  <div class="center">
+    <div class="bolt-wrap" id="boltBtn" onclick="onBoltClick()">
+      <div class="bolt">⚡</div>
+    </div>
+    <div class="status" id="statusText">Tekan petir untuk screening & hubungkan</div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <input id="sshHost" placeholder="host:port@user" value="sg1.kutang.local:22@root" />
+      <button onclick="exportConfig()">Ekspor .kutang</button>
+      <button onclick="document.getElementById('importFile').click()">Impor</button>
+      <input type="file" id="importFile" accept=".kutang,.json" hidden onchange="importConfig(event)" />
+    </div>
+    <div class="log" id="logBox">[READY] KUTANG VPN portal siap.</div>
+  </div>
+
+  <script>
+    let state = "DISCONNECTED";
+    let mode = "SSH";
+
+    function log(msg) {
+      const box = document.getElementById("logBox");
+      box.textContent += "\n" + msg;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function toggleMode() {
+      mode = mode === "SSH" ? "DIRECT" : "SSH";
+      document.getElementById("modeBtn").textContent = mode === "SSH" ? "SSH Tunnel" : "Langsung";
+      log("[MODE] Diubah ke " + mode);
+    }
+
+    function onBoltClick() {
+      const bolt = document.getElementById("boltBtn");
+      const status = document.getElementById("statusText");
+
+      if (state === "CONNECTED") {
+        state = "DISCONNECTED";
+        bolt.classList.remove("connected", "scanning");
+        status.textContent = "Terputus";
+        log("[VPN] Memutus tunnel...");
+        if (window.AndroidVPN && window.AndroidVPN.disconnect) {
+          window.AndroidVPN.disconnect();
+        }
+        return;
+      }
+
+      state = "SCANNING";
+      bolt.classList.remove("connected");
+      bolt.classList.add("scanning");
+      status.textContent = "Screening penjelajah waktu...";
+      log("[TIME-SCAN] Melacak koordinat & sinkronisasi " + mode + "...");
+
+      setTimeout(() => {
+        if (state !== "SCANNING") return;
+        log("[AUTH] Mengirim profil ke VpnService...");
+        if (window.AndroidVPN && window.AndroidVPN.connect) {
+          window.AndroidVPN.connect();
+        } else {
+          window.onVpnStatus("CONNECTED", "Simulasi aktif (tanpa bridge)");
+        }
+      }, 900);
+    }
+
+    window.onVpnStatus = function(nextState, message) {
+      const bolt = document.getElementById("boltBtn");
+      const status = document.getElementById("statusText");
+      bolt.classList.remove("scanning");
+      if (nextState === "CONNECTED") {
+        state = "CONNECTED";
+        bolt.classList.add("connected");
+        status.textContent = "Terhubung • " + message;
+        log("[CONNECTED] " + message);
+      } else {
+        state = "DISCONNECTED";
+        bolt.classList.remove("connected");
+        status.textContent = message || "Terputus";
+        log("[DISCONNECTED] " + (message || "Dihentikan"));
+      }
+    };
+
+    function exportConfig() {
+      const data = {
+        app: "KUTANG VPN",
+        mode,
+        target: document.getElementById("sshHost").value
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "profil.kutang";
+      a.click();
+      log("[EXPORT] profil.kutang diunduh.");
+    }
+
+    function importConfig(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const cfg = JSON.parse(reader.result);
+          if (cfg.target) document.getElementById("sshHost").value = cfg.target;
+          if (cfg.mode) {
+            mode = cfg.mode;
+            document.getElementById("modeBtn").textContent = mode === "SSH" ? "SSH Tunnel" : "Langsung";
+          }
+          log("[IMPORT] Memuat " + file.name);
+        } catch {
+          log("[ERR] File .kutang tidak valid.");
+        }
+      };
+      reader.readAsText(file);
+    }
+  </script>
+</body>
+</html>
